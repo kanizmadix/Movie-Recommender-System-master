@@ -1,16 +1,10 @@
 import streamlit as st
 import streamlit_option_menu
-from streamlit_extras.stoggle import stoggle
-from processing import preprocess
-from processing.display import Main
+import preprocess
+from display import load_movies
 
 # Setting the wide mode as default
 st.set_page_config(layout="wide")
-
-displayed = []
-
-if 'movie_number' not in st.session_state:
-    st.session_state['movie_number'] = 0
 
 if 'selected_movie_name' not in st.session_state:
     st.session_state['selected_movie_name'] = ""
@@ -50,60 +44,42 @@ def main():
         rec_button = st.button('Recommend')
         if rec_button:
             st.session_state.selected_movie_name = selected_movie_name
-            recommendation_tags(new_df, selected_movie_name, r'Files/similarity_tags_tags.pkl',"are")
-            recommendation_tags(new_df, selected_movie_name, r'Files/similarity_tags_genres.pkl',"on the basis of genres are")
-            recommendation_tags(new_df, selected_movie_name,
-                                r'Files/similarity_tags_tprduction_comp.pkl',"from the same production company are")
-            recommendation_tags(new_df, selected_movie_name, r'Files/similarity_tags_keywords.pkl',"on the basis of keywords are")
-            recommendation_tags(new_df, selected_movie_name, r'Files/similarity_tags_tcast.pkl',"on the basis of cast are")
-
-    def recommendation_tags(new_df, selected_movie_name, pickle_file_path,str):
-
-        movies, posters = preprocess.recommend(new_df, selected_movie_name, pickle_file_path)
-        st.subheader(f'Best Recommendations {str}...')
-
-        rec_movies = []
-        rec_posters = []
-        cnt = 0
-        # Adding only 5 uniques recommendations
-        for i, j in enumerate(movies):
-            if cnt == 5:
-                break
-            if j not in displayed:
-                rec_movies.append(j)
-                rec_posters.append(posters[i])
-                displayed.append(j)
-                cnt += 1
-
-        # Columns to display informations of movies i.e. movie title and movie poster
-        col1, col2, col3, col4, col5 = st.columns(5)
-        with col1:
-            st.text(rec_movies[0])
-            st.image(rec_posters[0])
-        with col2:
-            st.text(rec_movies[1])
-            st.image(rec_posters[1])
-        with col3:
-            st.text(rec_movies[2])
-            st.image(rec_posters[2])
-        with col4:
-            st.text(rec_movies[3])
-            st.image(rec_posters[3])
-        with col5:
-            st.text(rec_movies[4])
-            st.image(rec_posters[4])
+            shown = set()
+            for feature, label in (
+                ("tags", "Overall"),
+                ("genres", "Genres"),
+                ("tprduction_comp", "Production companies"),
+                ("keywords", "Keywords"),
+                ("tcast", "Cast"),
+            ):
+                movies_for_feature = preprocess.recommend(new_df, selected_movie_name, feature, shown)
+                st.subheader(label)
+                if movies_for_feature.empty:
+                    st.caption("No additional matches for this category.")
+                    continue
+                for column, movie in zip(st.columns(len(movies_for_feature)), movies_for_feature.itertuples()):
+                    with column:
+                        st.write(movie.title)
+                        poster = preprocess.fetch_posters(movie.movie_id)
+                        if poster:
+                            st.image(poster)
+                        shown.add(movie.title)
 
     def display_movie_details():
 
-        selected_movie_name = st.session_state.selected_movie_name
-        # movie_id = movies[movies['title'] == selected_movie_name]['movie_id']
-        info = preprocess.get_details(selected_movie_name)
+        titles = new_df["title"].unique().tolist()
+        previous = st.session_state.selected_movie_name
+        selected_movie_name = st.selectbox(
+            "Select a film", titles, index=titles.index(previous) if previous in titles else 0
+        )
+        info = preprocess.get_details(selected_movie_name, movies, movies2)
 
         with st.container():
             image_col, text_col = st.columns((1, 2))
             with image_col:
                 st.text('\n')
-                st.image(info[0])
+                if info[0]:
+                    st.image(info[0])
 
             with text_col:
                 st.text('\n')
@@ -123,7 +99,7 @@ def main():
 
                 st.text('\n')
                 st.write("Overview")
-                st.write(info[3], wrapText=False)
+                st.write(info[3])
                 st.text('\n')
                 col1, col2, col3 = st.columns(3)
                 with col1:
@@ -153,156 +129,43 @@ def main():
                     st.write(str)
                 with col3:
                     st.text("Directed by")
-                    st.text(info[12][0])
+                    st.text(", ".join(info[12]) or "Unavailable")
                 st.text('\n')
 
-        # Displaying information of casts.
-        st.header('Cast')
-        cnt = 0
-        urls = []
-        bio = []
-        for i in info[14]:
-            if cnt == 5:
-                break
-            url, biography= preprocess.fetch_person_details(i)
-            urls.append(url)
-            bio.append(biography)
-            cnt += 1
-
-        col1, col2, col3, col4, col5 = st.columns(5)
-        with col1:
-            st.image(urls[0])
-            # Toggle button to show information of cast.
-            stoggle(
-                "Show More",
-                bio[0],
-            )
-        with col2:
-            st.image(urls[1])
-            stoggle(
-                "Show More",
-                bio[1],
-            )
-        with col3:
-            st.image(urls[2])
-            stoggle(
-                "Show More",
-                bio[2],
-            )
-        with col4:
-            st.image(urls[3])
-            stoggle(
-                "Show More",
-                bio[3],
-            )
-        with col5:
-            st.image(urls[4])
-            stoggle(
-                "Show More",
-                bio[4],
-            )
+        st.header("Cast")
+        for column, (person, person_id) in zip(st.columns(5), zip(info[11][:5], info[14][:5])):
+            with column:
+                st.write(person)
+                photo, bio = preprocess.fetch_person_details(person_id)
+                if photo:
+                    st.image(photo)
+                if bio:
+                    with st.expander("Biography"):
+                        st.write(bio)
 
     def paging_movies():
-        # To create pages functionality using session state.
-        max_pages = movies.shape[0] / 10
-        max_pages = int(max_pages) - 1
+        pages = (len(movies) + 9) // 10
+        page = st.number_input("Page", min_value=1, max_value=pages, value=1, step=1)
+        start = (page - 1) * 10
+        for row_start in (start, start + 5):
+            for column, movie in zip(st.columns(5), movies.iloc[row_start:min(row_start + 5, start + 10)].itertuples()):
+                with column:
+                    st.write(movie.title)
+                    poster = preprocess.fetch_posters(movie.movie_id)
+                    if poster:
+                        st.image(poster)
 
-        col1, col2, col3 = st.columns([1, 9, 1])
-
-        with col1:
-            st.text("Previous page")
-            prev_btn = st.button("Prev")
-            if prev_btn:
-                if st.session_state['movie_number'] >= 10:
-                    st.session_state['movie_number'] -= 10
-
-        with col2:
-            new_page_number = st.slider("Jump to page number", 0, max_pages, st.session_state['movie_number'] // 10)
-            st.session_state['movie_number'] = new_page_number * 10
-
-        with col3:
-            st.text("Next page")
-            next_btn = st.button("Next")
-            if next_btn:
-                if st.session_state['movie_number'] + 10 < len(movies):
-                    st.session_state['movie_number'] += 10
-
-        display_all_movies(st.session_state['movie_number'])
-
-    def display_all_movies(start):
-
-        i = start
-        with st.container():
-            col1, col2, col3, col4, col5 = st.columns(5)
-            with col1:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-            with col2:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-            with col3:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-            with col4:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-            with col5:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-        with st.container():
-            col1, col2, col3, col4, col5 = st.columns(5)
-            with col1:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-            with col2:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-            with col3:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-            with col4:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-            with col5:
-                id = movies.iloc[i]['movie_id']
-                link = preprocess.fetch_posters(id)
-                st.image(link, caption=movies['title'][i])
-                i = i + 1
-
-        st.session_state['page_number'] = i
-
-    with Main() as bot:
-        bot.main_()
-        new_df, movies, movies2 = bot.getter()
-        initial_options()
+    paths = [preprocess.DATA_DIR / name for name in preprocess.DATA_FILENAMES]
+    if missing := [path.name for path in paths if not path.is_file()]:
+        st.error("Add the TMDB 5000 dataset to the Files directory before starting.")
+        st.write("Missing: " + ", ".join(missing))
+        st.stop()
+    movies, new_df, movies2 = load_movies(tuple(path.stat().st_mtime_ns for path in paths))
+    if new_df.empty:
+        st.info("The dataset contains no matching movies with complete metadata.")
+        st.stop()
+    initial_options()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
