@@ -22,3 +22,5 @@ A Streamlit app for finding similar films based on their plot, genres, keywords,
 Recommendation ranking and catalogue browsing work from the CSVs. Set `TMDB_API_KEY` in your environment to enable optional poster and cast enrichment from TMDB. The app builds recommendation features from the dataset at runtime.
 
 The exploratory analyses in `dv.py` and `metrics.py` are separate from the Streamlit app.
+
+The original TMDB 5000 CSVs are a historical snapshot. The app shows the available release years and film count. The optional API key adds imagery and cast details only. Films sharing a title are listed by release year, with the TMDB ID added when the year is also shared.

@@ -36,6 +36,11 @@ def main():
     def recommend_display():
 
         st.title('Movie Recommender System')
+        years = movies["release_date"].str[:4]
+        st.caption(
+            f"TMDB 5000 · {len(new_df):,} films · {years.min()}–{years.max()} "
+            "· Recommendations use the local catalogue."
+        )
 
         selected_movie_name = st.selectbox(
             'Select a Movie...', new_df['title'].values
