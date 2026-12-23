@@ -1,19 +1,20 @@
 import pandas as pd
-import numpy as np
+import ast
+from preprocess import DATA_DIR
 import matplotlib.pyplot as plt
 import seaborn as sns
 from wordcloud import WordCloud
 import networkx as nx
 
 # Load datasets
-movies_df = pd.read_csv('tmdb_5000_movies.csv')
-credits_df = pd.read_csv('tmdb_5000_credits.csv')
+movies_df = pd.read_csv(DATA_DIR / 'tmdb_5000_movies.csv')
+credits_df = pd.read_csv(DATA_DIR / 'tmdb_5000_credits.csv')
 
 # Merge datasets
 movies_df = movies_df.merge(credits_df, left_on='id', right_on='movie_id', how='left')
 
 # 1. Genre Distribution Plot
-movies_df['genres'] = movies_df['genres'].apply(lambda x: [genre['name'] for genre in eval(x)])
+movies_df['genres'] = movies_df['genres'].apply(lambda x: [genre['name'] for genre in ast.literal_eval(x)])
 all_genres = [genre for sublist in movies_df['genres'].tolist() for genre in sublist]
 genre_counts = pd.Series(all_genres).value_counts()
 
@@ -50,7 +51,7 @@ plt.grid(True)
 plt.show()
 
 # 4. Word Cloud for Keywords
-movies_df['keywords'] = movies_df['keywords'].apply(lambda x: ' '.join([keyword['name'] for keyword in eval(x)]))
+movies_df['keywords'] = movies_df['keywords'].apply(lambda x: ' '.join([keyword['name'] for keyword in ast.literal_eval(x)]))
 all_keywords = ' '.join(movies_df['keywords'])
 
 wordcloud = WordCloud(width=800, height=400, background_color='white').generate(all_keywords)
@@ -61,10 +62,10 @@ plt.axis('off')
 plt.title('Word Cloud of Keywords')
 plt.show()
 
-# 5. Actor and Director Network
+# 5. Actor and Director Network (100 most connected)
 # Extract top actors and directors
-movies_df['cast'] = movies_df['cast'].apply(lambda x: [member['name'] for member in eval(x)][:3])
-movies_df['director'] = movies_df['crew'].apply(lambda x: [member['name'] for member in eval(x) if member['job'] == 'Director'])
+movies_df['cast'] = movies_df['cast'].apply(lambda x: [member['name'] for member in ast.literal_eval(x)][:3])
+movies_df['director'] = movies_df['crew'].apply(lambda x: [member['name'] for member in ast.literal_eval(x) if member['job'] == 'Director'])
 
 # Create edge list for the network
 edges = []
@@ -76,9 +77,10 @@ for _, row in movies_df.iterrows():
 # Build the network graph
 G = nx.Graph()
 G.add_edges_from(edges)
+G = G.subgraph(sorted(G, key=G.degree.__getitem__, reverse=True)[:100])
 
 plt.figure(figsize=(12, 12))
-pos = nx.spring_layout(G, k=0.15, iterations=20)
+pos = nx.spring_layout(G, k=0.15, iterations=20, seed=42)
 nx.draw(G, pos, with_labels=True, node_size=20, font_size=10, font_color='black', edge_color='gray')
-plt.title('Actor and Director Network')
+plt.title('Actor and Director Network (100 most connected)')
 plt.show()

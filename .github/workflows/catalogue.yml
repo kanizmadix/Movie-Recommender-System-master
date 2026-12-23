@@ -1,0 +1,42 @@
+name: Daily film catalogue
+on:
+  schedule:
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: movie-catalogue
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'kanizmadix/Movie-Recommender-System-master' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Refresh and validate in the runner workspace
+        run: |
+          python catalogue.py
+          python -m unittest discover -s tests
+          python metrics.py
+      - name: Publish changed listings only
+        run: |
+          if git diff --quiet -- catalogue.jsonl; then
+            echo 'No catalogue changes.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- catalogue.jsonl
+          git diff --cached --stat >> "$GITHUB_STEP_SUMMARY"
+          git commit --author='Kanishk S <139732053+kanizmadix@users.noreply.github.com>' -m "Refresh Wikidata film listings for $(date -u +%F)"
+          git push origin HEAD:main

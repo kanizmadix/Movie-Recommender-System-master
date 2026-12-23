@@ -1,0 +1,12 @@
+SELECT DISTINCT ?film ?name ?date ?tmdb ?genreName ?directorName WHERE {
+  ?film wdt:P577 ?date.
+  FILTER(?date >= "STARTT00:00:00Z"^^xsd:dateTime && ?date < "ENDT00:00:00Z"^^xsd:dateTime)
+  hint:Prior hint:rangeSafe true.
+  ?film wdt:P4947 ?tmdb; wdt:P31 wd:Q11424; rdfs:label ?name; wikibase:sitelinks ?links.
+  FILTER(lang(?name)="en" && ?links >= 4)
+  FILTER NOT EXISTS { ?film wdt:P577 ?earlier. FILTER(?earlier < ?date) }
+  ?film p:P577/psv:P577 ?v. ?v wikibase:timeValue ?date; wikibase:timePrecision 11 .
+  ?film wdt:P136 ?genre; wdt:P57 ?director.
+  ?genre rdfs:label ?genreName. FILTER(lang(?genreName)="en")
+  ?director rdfs:label ?directorName. FILTER(lang(?directorName)="en")
+}
