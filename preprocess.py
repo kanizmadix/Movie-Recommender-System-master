@@ -41,6 +41,17 @@ def get_crew(obj):
     return l1
 
 
+def display_titles(movies):
+    """Keep distinct releases selectable even when the title and year match."""
+    titles = movies["title"].copy()
+    repeated = titles.duplicated(keep=False)
+    years = movies["release_date"].astype(str).str[:4]
+    titles.loc[repeated] += " (" + years[repeated] + ")"
+    ambiguous = titles.duplicated(keep=False)
+    titles.loc[ambiguous] += " · TMDB " + movies.loc[ambiguous, "movie_id"].astype(str)
+    return titles
+
+
 def read_csv_to_df():
     #  Reading both the csv files
     credit_ = pd.read_csv(DATA_DIR / DATA_FILENAMES[0])
@@ -56,8 +67,7 @@ def read_csv_to_df():
     movies = movies[
         ['movie_id', 'title', 'overview', 'genres', 'keywords', 'cast', 'crew', 'production_companies', 'release_date']].dropna().reset_index(drop=True)
 
-    # df[df['column_name'] == some_condition]['target_column'] = new_value
-    # df.loc[df['column_name'] == some_condition, 'target_column'] = new_value
+    movies["title"] = display_titles(movies)
 
     #  Applying functions to convert from list to only items.
     movies['genres'] = movies['genres'].apply(get_genres)

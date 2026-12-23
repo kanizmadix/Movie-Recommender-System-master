@@ -48,6 +48,29 @@ class RecommenderTests(unittest.TestCase):
                 self.assertTrue(preprocess.recommend(features, "Sky Mission", "keywords").empty)
                 self.assertIsNone(preprocess.get_details("Sky Mission", movies, details)[0])
 
+    def test_two_releases_resolve_to_distinct_details_and_rankings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)
+            write_catalog(path)
+            csv = path / "tmdb_5000_movies.csv"
+            films = pd.read_csv(csv)
+            films.loc[2, ["title", "release_date"]] = ["Sky Mission", "1980-03-10"]
+            films.to_csv(csv, index=False)
+            with patch.object(preprocess, "DATA_DIR", path), patch.dict("os.environ", {"TMDB_API_KEY": ""}):
+                movies, features, details = preprocess.read_csv_to_df()
+                self.assertEqual(features.title.tolist(), ["Sky Mission (2023)", "Star Mission", "Sky Mission (1980)"])
+                for label, expected in [("Sky Mission (1980)", 3), ("Sky Mission (2023)", 1)]:
+                    self.assertEqual(preprocess.get_details(label, movies, details)[10], expected)
+                self.assertTrue(preprocess.recommend(features, "Sky Mission (1980)", "genres").empty)
+                ranked = preprocess.recommend(features, "Sky Mission (2023)", "genres")
+                self.assertEqual(ranked.title.tolist(), ["Star Mission"])
+
+    def test_same_year_remakes_have_distinct_labels(self):
+        films = pd.DataFrame({"title": ["Film", "Film"], "release_date": ["2001-01-02", "2001-12-04"],
+                              "movie_id": [19, 27]})
+        self.assertEqual(preprocess.display_titles(films).tolist(),
+                         ["Film (2001) · TMDB 19", "Film (2001) · TMDB 27"])
+
     def test_missing_data_is_reported_in_app(self):
         with tempfile.TemporaryDirectory() as temporary:
             with patch.object(preprocess, "DATA_DIR", Path(temporary)):
