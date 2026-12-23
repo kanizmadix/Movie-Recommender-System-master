@@ -1,4 +1,6 @@
 import ast
+import json
+from catalogue import SNAPSHOT
 import os
 import re
 from pathlib import Path
@@ -37,7 +39,6 @@ def get_crew(obj):
     for i in ast.literal_eval(obj):
         if i['job'] == 'Director':
             l1.append(i['name'])
-            break
     return l1
 
 
@@ -53,20 +54,34 @@ def display_titles(movies):
 
 
 def read_csv_to_df():
-    #  Reading both the csv files
-    credit_ = pd.read_csv(DATA_DIR / DATA_FILENAMES[0])
-    movies = pd.read_csv(DATA_DIR / DATA_FILENAMES[1])
+    frames = []
+    if SNAPSHOT.is_file():
+        records = []
+        for line in SNAPSHOT.read_text(encoding="utf8").splitlines():
+            f = json.loads(line)
+            records.append({
+                **f, "overview": "", "spoken_languages": "[]", "keywords": "[]",
+                "cast": "[]", "production_companies": "[]", "status": "Listed",
+                "genres": repr([{"name": g} for g in f["genres"]]),
+                "crew": repr([{"job": "Director", "name": n} for n in f["directors"]]),
+            })
+        frames.append(pd.DataFrame(records))
+    if all((DATA_DIR / name).is_file() for name in DATA_FILENAMES):
+        credits = pd.read_csv(DATA_DIR / DATA_FILENAMES[0])
+        historical = pd.read_csv(DATA_DIR / DATA_FILENAMES[1])
+        joined = historical.merge(credits, left_on="id", right_on="movie_id", suffixes=("", "_credits"))
+        frames.append(joined.dropna(subset=["overview", "release_date"]))
+    movies = pd.concat(frames, ignore_index=True).drop_duplicates("movie_id", keep="last")
+    if "wikidata" not in movies:
+        movies["wikidata"] = None
+    movies = movies.sort_values("release_date", ascending=False, kind="stable")
 
-    # Merging the dataframes
-    movies = movies.merge(credit_, left_on='id', right_on='movie_id', suffixes=('', '_credits'))
+    movies2 = movies.reindex(columns=['movie_id', 'title', 'budget', 'overview', 'popularity', 'release_date', 'revenue', 'runtime',
+                       'spoken_languages', 'status', 'vote_average', 'vote_count'])
 
-    movies2 = movies[['movie_id', 'title', 'budget', 'overview', 'popularity', 'release_date', 'revenue', 'runtime',
-                       'spoken_languages', 'status', 'vote_average', 'vote_count']]
-
-    #  Extracting important and relevant features
-    movies = movies[
-        ['movie_id', 'title', 'overview', 'genres', 'keywords', 'cast', 'crew', 'production_companies', 'release_date']].dropna().reset_index(drop=True)
-
+    required = ["movie_id", "title", "overview", "genres", "keywords", "cast", "crew",
+                "production_companies", "release_date"]
+    movies = movies[required + ["wikidata"]].dropna(subset=required).reset_index(drop=True)
     movies["title"] = display_titles(movies)
 
     #  Applying functions to convert from list to only items.
@@ -78,21 +93,16 @@ def read_csv_to_df():
 
     #  Removing spaces from between the lines
     movies['overview'] = movies['overview'].apply(lambda x: x.split())
-    movies['genres'] = movies['genres'].apply(lambda x: [i.replace(" ", "") for i in x])
+    movies['genre_tokens'] = movies['genres'].apply(lambda x: [i.replace(" ", "") for i in x])
     movies['keywords'] = movies['keywords'].apply(lambda x: [i.replace(" ", "") for i in x])
     movies['tcast'] = movies['top_cast'].apply(lambda x: [i.replace(" ", "") for i in x])
     movies['tcrew'] = movies['director'].apply(lambda x: [i.replace(" ", "") for i in x])
     movies['tprduction_comp'] = movies['prduction_comp'].apply(lambda x: [i.replace(" ", "") for i in x])
 
-    # Creating a tags where we have all the words together for analysis
-    movies['tags'] = movies['overview'] + movies['genres'] + movies['keywords'] + movies['tcast'] + movies['tcrew']
-
     #  Creating new dataframe for the analysis part only.
-    new_df = movies[['movie_id', 'title', 'tags', 'genres', 'keywords', 'tcast', 'tcrew', 'tprduction_comp']].copy()
+    new_df = movies[['movie_id', 'title', 'genres', 'keywords', 'tcast', 'tcrew', 'tprduction_comp']].copy()
 
-    # new_df['tags'] = new_df['tags'].apply(lambda x: " ".join(x))
-    new_df['genres'] = new_df['genres'].apply(lambda x: " ".join(x))
-    # new_df['keywords'] = new_df['keywords'].apply(lambda x: " ".join(x))
+    new_df['genres'] = movies['genre_tokens'].apply(lambda x: " ".join(x))
     new_df['tcast'] = new_df['tcast'].apply(lambda x: " ".join(x))
     new_df['tprduction_comp'] = new_df['tprduction_comp'].apply(lambda x: " ".join(x))
 
@@ -100,8 +110,10 @@ def read_csv_to_df():
     new_df['genres'] = new_df['genres'].apply(lambda x: x.lower())
     new_df['tprduction_comp'] = new_df['tprduction_comp'].apply(lambda x: x.lower())
 
-    #  Applying stemming on tags and tags and keywords
-    new_df['tags'] = new_df['tags'].apply(stemming_stopwords)
+    # Keep multiword genres and directors as single tokens, including non-Latin names.
+    new_df["tags"] = (movies["overview"] + movies["keywords"]).apply(stemming_stopwords) + " " + (
+        movies["genre_tokens"] + movies["tcast"] + movies["tcrew"]
+    ).apply(lambda items: " ".join(items).lower())
     new_df['keywords'] = new_df['keywords'].apply(stemming_stopwords)
 
     return movies, new_df, movies2
@@ -137,7 +149,7 @@ def recommend(new_df, movie, feature, excluded_titles=()):
     matches = new_df.index[new_df["title"].eq(movie)]
     if matches.empty:
         return new_df.iloc[:0]
-    if not new_df[feature].str.contains(r"\w", regex=True).any():
+    if not new_df.loc[matches[0], feature]:
         return new_df.iloc[:0]
     vectorizer = CountVectorizer(max_features=5000, stop_words="english")
     try:

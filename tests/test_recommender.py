@@ -36,6 +36,7 @@ def write_catalog(directory):
     pd.DataFrame(credits).to_csv(directory / "tmdb_5000_credits.csv", index=False)
 
 
+@patch.object(preprocess, "SNAPSHOT", APP.with_name("absent.jsonl"))
 class RecommenderTests(unittest.TestCase):
     def test_catalog_joins_by_id_and_ranks_with_no_api_key(self):
         with tempfile.TemporaryDirectory() as temporary:
