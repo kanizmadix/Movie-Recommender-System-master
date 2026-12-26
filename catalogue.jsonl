@@ -22,7 +22,6 @@
 {"directors": ["Elizabeth Allen Rosenbaum"], "genres": ["Christmas", "romantic comedy"], "movie_id": 1551025, "release_date": "2026-11-18", "title": "Guarding Stars", "wikidata": "Q141189422"}
 {"directors": ["Shana Feste"], "genres": ["mystery", "thriller"], "movie_id": 1543469, "release_date": "2026-11-13", "title": "Heartland", "wikidata": "Q136757568"}
 {"directors": ["David Leitch"], "genres": ["heist"], "movie_id": 1437511, "release_date": "2026-11-12", "title": "How to Rob a Bank", "wikidata": "Q134520822"}
-{"directors": ["Mike P. Nelson"], "genres": ["horror"], "movie_id": 1244523, "release_date": "2026-11-12", "title": "Beware Boiúna", "wikidata": "Q141052811"}
 {"directors": ["Nitesh Tiwari"], "genres": ["epic"], "movie_id": 656908, "release_date": "2026-11-08", "title": "Ramayana: Rise of a Legend", "wikidata": "Q135196186"}
 {"directors": ["Daniel Monzón"], "genres": ["drama"], "movie_id": 1522071, "release_date": "2026-11-06", "title": "Pray for Us", "wikidata": "Q135509074"}
 {"directors": ["Jithu Madhavan"], "genres": ["action", "comedy", "crime", "romance"], "movie_id": 1402181, "release_date": "2026-11-06", "title": "Scene", "wikidata": "Q141438727"}
@@ -68,6 +67,7 @@
 {"directors": ["Claire Scanlon"], "genres": ["romantic comedy"], "movie_id": 1032863, "release_date": "2026-09-23", "title": "The Love Hypothesis", "wikidata": "Q136540069"}
 {"directors": ["Rob Sixsmith"], "genres": ["documentary"], "movie_id": 1773587, "release_date": "2026-09-18", "title": "General Mayhem: The Killing of Brigadier J", "wikidata": "Q141533480"}
 {"directors": ["Wayne Wang"], "genres": ["drama"], "movie_id": 1444454, "release_date": "2026-09-18", "title": "Diary of a Mad Old Man", "wikidata": "Q141255918"}
+{"directors": ["Mike P. Nelson"], "genres": ["horror"], "movie_id": 1244523, "release_date": "2026-09-17", "title": "Beware Boiúna", "wikidata": "Q141052811"}
 {"directors": ["Zach Cregger"], "genres": ["epidemic", "horror", "science fiction", "zombie"], "movie_id": 1423191, "release_date": "2026-09-15", "title": "Resident Evil", "wikidata": "Q136565785"}
 {"directors": ["Takashi Miike"], "genres": ["crime drama", "thriller"], "movie_id": 1473439, "release_date": "2026-09-14", "title": "Bad Lieutenant: Tokyo", "wikidata": "Q134511479"}
 {"directors": ["Anton Corbijn"], "genres": ["drama", "thriller"], "movie_id": 1084409, "release_date": "2026-09-14", "title": "A Talent for Murder", "wikidata": "Q131935663"}
